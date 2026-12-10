@@ -1,0 +1,58 @@
+# niceconsole
+
+[![PyPI - Version](https://img.shields.io/pypi/v/niceconsole.svg)](https://pypi.org/project/niceconsole)
+[![PyPI - Python Version](https://img.shields.io/pypi/pyversions/niceconsole.svg)](https://pypi.org/project/niceconsole)
+
+A Jupyter QtConsole-like console built with [NiceGUI](https://nicegui.io).
+
+- More handy than Jupyter Notebooks for quick interactive sessions.
+- Richer output than QtConsole, including HTML, plotly figures, and LaTeX.
+
+-----
+
+## Installation
+
+```console
+pip install niceconsole -U
+pip install niceconsole[latex] -U  # install with LaTeX support
+```
+
+## Usage
+
+```console
+niceconsole [browser | native | nogui] [options]
+```
+
+| Mode | Description |
+| --- | --- |
+| `browser` | open the console in your browser (default) |
+| `native` | open the console in a native window (needs `pywebview`) |
+| `nogui` | only start the server and print the URL |
+
+| Option | Description |
+| --- | --- |
+| `--port PORT` | port of the web server (default: a free port) |
+| `--dark` / `--light` | color theme (default: follow the system) |
+| `--python PATH` | Python executable of the kernel (needs `ipykernel`) |
+
+The server only listens on `127.0.0.1` and the URL contains a random token.
+
+## Keyboard Shortcuts
+
+Keyboard shortcuts are mostly based on Jupyter QtConsole.
+
+| Key | Action |
+| --- | --- |
+| `Enter` | run the code if it is complete, otherwise insert a new line |
+| `Shift+Enter` | run the code |
+| `Ctrl+Enter` | insert a new line |
+| `Tab` | indent or complete |
+| `Shift+Tab` | show the documentation of the object at the cursor |
+| `Up` / `Down` | browse the history (filtered by what you typed) |
+| `Ctrl+C` | interrupt the kernel (when no text is selected) |
+| `Ctrl+L` | clear the console |
+| `Ctrl+.` | restart the kernel |
+
+## License
+
+`niceconsole` is distributed under the terms of the [BSD-3-Clause](https://spdx.org/licenses/BSD-3-Clause.html) license.

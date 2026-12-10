@@ -1,0 +1,74 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "niceconsole"
+dynamic = ["version"]
+description = ''
+readme = "README.md"
+requires-python = ">=3.10"
+license = "BSD-3-Clause"
+keywords = []
+authors = [
+  { name = "hanjinliu", email = "liuhanjin.sc@gmail.com" },
+]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Programming Language :: Python",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Programming Language :: Python :: 3.15",
+  "Programming Language :: Python :: Implementation :: CPython",
+  "Programming Language :: Python :: Implementation :: PyPy",
+]
+dependencies = [
+  "nicegui>=4.1",
+  "jupyter_core",
+  "jupyter_client",
+  "pygments",
+  "ipykernel",
+  "ipython_pygments_lexers",
+  "pywebview",
+]
+
+[project.optional-dependencies]
+latex = ["latex2mathml"]
+testing = ["pytest", "matplotlib", "pandas"]
+
+[project.scripts]
+niceconsole = "niceconsole._cli:main"
+
+[project.urls]
+Documentation = "https://github.com/hanjinliu/niceconsole#readme"
+Issues = "https://github.com/hanjinliu/niceconsole/issues"
+Source = "https://github.com/hanjinliu/niceconsole"
+
+[tool.hatch.version]
+path = "src/niceconsole/__init__.py"
+
+[tool.hatch.envs.types]
+extra-dependencies = [
+  "mypy>=1.0.0",
+]
+[tool.hatch.envs.types.scripts]
+check = "mypy --install-types --non-interactive {args:src/niceconsole tests}"
+
+[tool.coverage.run]
+source_pkgs = ["niceconsole", "tests"]
+branch = true
+parallel = true
+
+[tool.coverage.paths]
+niceconsole = ["src/niceconsole", "*/niceconsole/src/niceconsole"]
+tests = ["tests", "*/niceconsole/tests"]
+
+[tool.coverage.report]
+exclude_lines = [
+  "no cov",
+  "if __name__ == .__main__.:",
+  "if TYPE_CHECKING:",
+]
