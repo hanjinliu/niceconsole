@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import secrets
+import subprocess
+import threading
 import warnings
 from collections.abc import Callable
 from pathlib import Path
@@ -30,12 +32,15 @@ def run_app(
     *,
     port: int,
     token: str,
-    native: bool = False,
+    window: subprocess.Popen[bytes] | None = None,
     dark: bool | None = None,
     title: str = "niceconsole",
     on_started: Callable[[], None] | None = None,
 ) -> None:
-    """Serve the console until the app is closed (blocking)."""
+    """Serve the console until the app is closed (blocking).
+
+    If the process of a native window is given, closing the window ends the app.
+    """
     # zmq works with the proactor event loop on Windows through a selector thread
     warnings.filterwarnings(
         "ignore", message="Proactor event loop does not implement add_reader"
@@ -57,6 +62,12 @@ def run_app(
         await session.start()
         if on_started is not None:
             on_started()
+        if window is not None:
+            # a daemon thread (unlike asyncio.to_thread) does not hold up the exit
+            loop = asyncio.get_running_loop()
+            threading.Thread(
+                target=_shutdown_when_closed, args=(window, loop), daemon=True
+            ).start()
 
     app.on_startup(startup)
     app.on_shutdown(session.shutdown)
@@ -82,11 +93,6 @@ def run_app(
         )
         ConsoleView(session, dark=dark, on_exit=request_exit)
 
-    url = f"http://127.0.0.1:{port}/?token={token}"
-    if native:
-        app.native.window_args["url"] = url
-        # pywebview disables selecting text by default, which makes copying impossible
-        app.native.window_args.setdefault("text_select", True)
     ui.run(
         host="127.0.0.1",
         port=port,
@@ -95,10 +101,19 @@ def run_app(
         dark=dark,
         reload=False,
         show=False,
-        native=native,
-        window_size=(1000, 800) if native else None,
         tailwind=False,
         binding_refresh_interval=None,
         show_welcome_message=False,
         reconnect_timeout=10.0,
     )
+
+
+def _shutdown_when_closed(
+    window: subprocess.Popen[bytes], loop: asyncio.AbstractEventLoop
+) -> None:
+    """End the app once the native window is closed (runs in a daemon thread)."""
+    window.wait()
+    try:
+        loop.call_soon_threadsafe(app.shutdown)
+    except RuntimeError:  # the loop is closed: the app has ended already
+        pass

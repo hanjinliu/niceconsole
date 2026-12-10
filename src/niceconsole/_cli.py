@@ -1,9 +1,9 @@
 """Command line entry point.
 
 Startup is optimized for speed: before the (slow) GUI modules are imported,
-the kernel process is spawned and, in browser mode, a tiny placeholder page is
-served and opened, so that the kernel and the browser start in parallel with
-the import of NiceGUI.
+the kernel process is spawned and a tiny placeholder page is served and opened in
+the native window or the browser, so that the kernel and the window start in
+parallel with the import of NiceGUI.
 """
 
 from __future__ import annotations
@@ -11,15 +11,17 @@ from __future__ import annotations
 import argparse
 import secrets
 import socket
+import subprocess
 import sys
 import threading
 
 _LOADING_PAGE = """<!doctype html>
 <html><head><meta charset="utf-8"><title>niceconsole</title>
 <style>
-  :root { color-scheme: light dark; }
+  :root { color-scheme: __SCHEME__; }
   body { margin: 0; height: 100vh; display: flex; align-items: center; justify-content: center;
-         font: 14px ui-monospace, Consolas, monospace; color: #6e7781; background: Canvas; }
+         font: 14px ui-monospace, Consolas, monospace; color: #6e7781; background: Canvas;
+         color: light-dark(#6e7781, #8b929e); background: light-dark(#f3f4f6, #1b1e24); }
   .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #1a73e8;
          margin-right: 10px; animation: pulse 1s ease-in-out infinite; }
   @keyframes pulse { 50% { opacity: .3; } }
@@ -38,10 +40,12 @@ _LOADING_PAGE = """<!doctype html>
 class LoadingServer:
     """Serve a placeholder page that redirects to the console once it is up."""
 
-    def __init__(self, target: str, probe: str) -> None:
+    def __init__(self, target: str, probe: str, dark: bool | None = None) -> None:
+        scheme = "light dark" if dark is None else "dark" if dark else "light"
         body = (
             _LOADING_PAGE.replace("__TARGET__", target)
             .replace("__PROBE__", probe)
+            .replace("__SCHEME__", scheme)
             .encode()
         )
         header = (
@@ -85,8 +89,8 @@ def _free_port() -> int:
 
 
 _MODES = {
-    "browser": "open the console in the web browser (default)",
-    "native": "open the console in a native window (requires pywebview)",
+    "native": "open the console in a native window (default)",
+    "browser": "open the console in the web browser",
     "nogui": "only start the server and print the URL",
 }
 
@@ -94,7 +98,7 @@ _MODES = {
 def _parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         prog="niceconsole",
-        description="A rich IPython console in the browser.",
+        description="A rich IPython console built with NiceGUI.",
         epilog="modes:\n"
         + "\n".join(f"  {mode:<10}{text}" for mode, text in _MODES.items()),
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -102,7 +106,7 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument(
         "mode",
         nargs="?",
-        default="browser",
+        default="native",
         choices=list(_MODES),
         help="where to show the console (see below)",
     )
@@ -144,18 +148,24 @@ def main(argv: list[str] | None = None) -> None:
     kernel = KernelProcess(python=args.python)
     kernel.start()
 
-    # 2. open the browser on a placeholder page, which waits for the server
+    # 2. open the window or the browser on a placeholder page, which waits for the server
     token = secrets.token_urlsafe(18)
     port = args.port or _free_port()
     url = f"http://127.0.0.1:{port}/?token={token}"
-    native = args.mode == "native"
     loading: LoadingServer | None = None
-    if args.mode == "browser":
-        import webbrowser
+    window: subprocess.Popen[bytes] | None = None
+    if args.mode != "nogui":
+        probe = f"http://127.0.0.1:{port}/favicon.ico"
+        loading = LoadingServer(url, probe, dark=args.dark)
+        if args.mode == "native":
+            from niceconsole._window import open_window
 
-        loading = LoadingServer(url, f"http://127.0.0.1:{port}/favicon.ico")
-        webbrowser.open(loading.url)
-    if not native:
+            window = open_window(loading.url, dark=args.dark)
+        else:
+            import webbrowser
+
+            webbrowser.open(loading.url)
+    if window is None:
         print(f"niceconsole is running at {url}", file=sys.stderr, flush=True)
 
     # 3. import NiceGUI (slow) and serve the console
@@ -166,13 +176,25 @@ def main(argv: list[str] | None = None) -> None:
             kernel,
             port=port,
             token=token,
-            native=native,
+            window=window,
             dark=args.dark,
             on_started=loading.close_later if loading else None,
         )
+        if window is not None and window.poll():
+            print(
+                f"niceconsole: the native window failed (exit code {window.returncode}),"
+                " try 'niceconsole browser'",
+                file=sys.stderr,
+                flush=True,
+            )
+            raise SystemExit(1)
     except KeyboardInterrupt:
         print("Interrupted by user", file=sys.stderr, flush=True)
     finally:
+        if window is not None:
+            from niceconsole._window import close_window
+
+            close_window(window)
         if loading is not None:
             loading.close()
         kernel.kill()

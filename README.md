@@ -20,13 +20,13 @@ pip install niceconsole[latex] -U  # install with LaTeX support
 ## Usage
 
 ```console
-niceconsole [browser | native | nogui] [options]
+niceconsole [native | browser | nogui] [options]
 ```
 
 | Mode | Description |
 | --- | --- |
-| `browser` | open the console in your browser (default) |
-| `native` | open the console in a native window (needs `pywebview`) |
+| `native` | open the console in a native window (default) |
+| `browser` | open the console in your browser |
 | `nogui` | only start the server and print the URL |
 
 | Option | Description |
