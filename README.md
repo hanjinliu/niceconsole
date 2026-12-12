@@ -25,17 +25,32 @@ niceconsole [native | browser | nogui] [options]
 
 | Mode | Description |
 | --- | --- |
-| `native` | open the console in a native window (default) |
+| `native` | open the console in a native window |
 | `browser` | open the console in your browser |
 | `nogui` | only start the server and print the URL |
 
 | Option | Description |
 | --- | --- |
 | `--port PORT` | port of the web server (default: a free port) |
-| `--dark` / `--light` | color theme (default: follow the system) |
 | `--python PATH` | Python executable of the kernel (needs `ipykernel`) |
 
 The server only listens on `127.0.0.1` and the URL contains a random token.
+
+## Settings
+
+The settings button (the gear in the header) sets the defaults:
+
+| Setting | Description |
+| --- | --- |
+| Open in | the window or the browser, when no mode is given (default: window) |
+| Theme | system, light or dark |
+| Font size | of the code and the text outputs |
+| Compact layout | less space around the cells, to fit in a small window |
+
+They are saved in `settings.json` in the user's configuration directory
+(`%APPDATA%\niceconsole` on Windows, `~/Library/Application Support/niceconsole` on macOS,
+`~/.config/niceconsole` on Linux). The buttons in the header switch the theme and the
+layout of the current page only.
 
 ## Keyboard Shortcuts
 

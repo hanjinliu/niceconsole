@@ -14,9 +14,12 @@ import socket
 import subprocess
 import sys
 import threading
+from pathlib import Path
+from urllib.parse import quote
 
 _LOADING_PAGE = """<!doctype html>
 <html><head><meta charset="utf-8"><title>niceconsole</title>
+<link rel="icon" href="__ICON__">
 <style>
   :root { color-scheme: __SCHEME__; }
   body { margin: 0; height: 100vh; display: flex; align-items: center; justify-content: center;
@@ -42,10 +45,13 @@ class LoadingServer:
 
     def __init__(self, target: str, probe: str, dark: bool | None = None) -> None:
         scheme = "light dark" if dark is None else "dark" if dark else "light"
+        icon = Path(__file__).parent / "icons" / "niceconsole.svg"
+        icon_url = "data:image/svg+xml," + quote(icon.read_text(encoding="utf-8"))
         body = (
             _LOADING_PAGE.replace("__TARGET__", target)
             .replace("__PROBE__", probe)
             .replace("__SCHEME__", scheme)
+            .replace("__ICON__", icon_url)
             .encode()
         )
         header = (
@@ -89,47 +95,37 @@ def _free_port() -> int:
 
 
 _MODES = {
-    "native": "open the console in a native window (default)",
+    "native": "open the console in a native window",
     "browser": "open the console in the web browser",
     "nogui": "only start the server and print the URL",
 }
 
 
 def _parse_args(argv: list[str] | None) -> argparse.Namespace:
+    from niceconsole._settings import settings_path
+
     parser = argparse.ArgumentParser(
         prog="niceconsole",
         description="A rich IPython console built with NiceGUI.",
         epilog="modes:\n"
-        + "\n".join(f"  {mode:<10}{text}" for mode, text in _MODES.items()),
+        + "\n".join(f"  {mode:<10}{text}" for mode, text in _MODES.items())
+        + "\n\nThe default mode, the theme, the font size and the layout are set in"
+        "\nthe settings of the console (the gear button), which are saved in\n"
+        f"{settings_path()}",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument(
         "mode",
         nargs="?",
-        default="native",
+        default=None,
         choices=list(_MODES),
-        help="where to show the console (see below)",
+        help="where to show the console (default: from the settings, see below)",
     )
     parser.add_argument(
         "--port",
         type=int,
         default=0,
         help="port of the web server (default: a free port)",
-    )
-    theme = parser.add_mutually_exclusive_group()
-    theme.add_argument(
-        "--dark",
-        dest="dark",
-        action="store_const",
-        const=True,
-        help="use the dark theme",
-    )
-    theme.add_argument(
-        "--light",
-        dest="dark",
-        action="store_const",
-        const=False,
-        help="use the light theme",
     )
     parser.add_argument(
         "--python",
@@ -141,6 +137,10 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
 
 def main(argv: list[str] | None = None) -> None:
     args = _parse_args(argv)
+    from niceconsole._settings import load_settings
+
+    settings = load_settings()
+    mode = args.mode or settings.mode
 
     # 1. spawn the kernel first: it boots while everything else is imported
     from niceconsole._launcher import KernelProcess
@@ -154,13 +154,13 @@ def main(argv: list[str] | None = None) -> None:
     url = f"http://127.0.0.1:{port}/?token={token}"
     loading: LoadingServer | None = None
     window: subprocess.Popen[bytes] | None = None
-    if args.mode != "nogui":
+    if mode != "nogui":
         probe = f"http://127.0.0.1:{port}/favicon.ico"
-        loading = LoadingServer(url, probe, dark=args.dark)
-        if args.mode == "native":
+        loading = LoadingServer(url, probe, dark=settings.dark)
+        if mode == "native":
             from niceconsole._window import open_window
 
-            window = open_window(loading.url, dark=args.dark)
+            window = open_window(loading.url, dark=settings.dark)
         else:
             import webbrowser
 
@@ -177,7 +177,6 @@ def main(argv: list[str] | None = None) -> None:
             port=port,
             token=token,
             window=window,
-            dark=args.dark,
             on_started=loading.close_later if loading else None,
         )
         if window is not None and window.poll():

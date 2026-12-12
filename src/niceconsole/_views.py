@@ -15,6 +15,7 @@ from ._elements import ConsoleInput, OutputScroll, ScrollFollow
 from ._model import Cell, CellEvent, CellState, InputRequest, Output, OutputMode
 from ._render import render_output, render_text
 from ._session import ConsoleSession, KernelStatus, SessionEvent
+from ._settings import FONT_SIZES, Settings, load_settings, save_settings, settings_path
 
 # stream output is re-rendered at most this often (seconds)
 STREAM_UPDATE_INTERVAL = 0.05
@@ -49,6 +50,8 @@ _ON_TOOL_CLICK = """(e) => {
 }"""
 # clicking the buttons should not take the focus from the editor
 _KEEP_FOCUS = "(e) => e.preventDefault()"
+# the segmented buttons of the settings dialog
+_TOGGLE_PROPS = "no-caps unelevated dense toggle-color=primary"
 
 _STATUS_TEXT = {
     KernelStatus.STARTING: "starting",
@@ -266,12 +269,20 @@ class ConsoleView:
     """The whole page: header, cells and the input editor."""
 
     def __init__(
-        self, session: ConsoleSession, *, dark: bool | None, on_exit: Callable[[], Any]
+        self,
+        session: ConsoleSession,
+        *,
+        settings: Settings,
+        on_exit: Callable[[], Any],
     ) -> None:
         self.session = session
         self._on_exit = on_exit
         self._cell_views: list[CellView] = []
-        self.dark = ui.dark_mode(dark)
+        self.dark = ui.dark_mode(settings.dark)
+        # the compact layout and the font size change variables of the stylesheet
+        dense = "nc-dense" if settings.compact else None
+        self._body = ui.query("body").classes(add=dense)
+        self._set_font_size(settings.font_size)
 
         with ui.header(elevated=False).classes("nc-header"):
             ui.label("niceconsole").classes("nc-title")
@@ -284,7 +295,9 @@ class ConsoleView:
                 "restart_alt", "Restart kernel (Ctrl+.)", self._confirm_restart
             )
             self._button("delete_sweep", "Clear console (Ctrl+L)", self._clear)
+            self._button("density_small", "Toggle compact layout", self._toggle_compact)
             self._button("contrast", "Toggle dark mode", self._toggle_dark)
+            self._button("settings", "Settings", self._open_settings)
 
         with ScrollFollow().classes("nc-console") as self.scroller:
             self.banner = ui.html("", sanitize=False, tag="pre").classes("nc-banner")
@@ -306,6 +319,9 @@ class ConsoleView:
         self.editor.on("restart", self._confirm_restart)
 
         self._restart_dialog = self._build_restart_dialog()
+        # filled when it is opened, with the settings saved at that time
+        self._settings_dialog = ui.dialog().props("no-refocus")
+        self._settings_dialog.on("hide", self.editor.focus)
         self._set_banner(session.banner)
         self._set_status(session.status)
         session.subscribe(self._on_event)
@@ -327,6 +343,69 @@ class ConsoleView:
                     "unelevated autofocus"
                 )
         return dialog
+
+    def _open_settings(self) -> None:
+        settings = load_settings()
+
+        def on_change(name: str) -> Callable[[Any], None]:
+            return lambda e: self._change_setting(settings, name, e.value)
+
+        sizes = sorted({*FONT_SIZES, settings.font_size})
+        dialog = self._settings_dialog
+        dialog.clear()
+        with dialog, ui.card().classes("nc-dialog nc-settings"):
+            ui.label("Settings").classes("nc-dialog-title")
+            with ui.element("div").classes("nc-settings-grid"):
+                ui.label("Open in")
+                ui.toggle(
+                    {"native": "Window", "browser": "Browser"},
+                    value=settings.mode,
+                    on_change=on_change("mode"),
+                ).props(_TOGGLE_PROPS)
+                ui.label("Theme")
+                ui.toggle(
+                    {"auto": "System", "light": "Light", "dark": "Dark"},
+                    value=settings.theme,
+                    on_change=on_change("theme"),
+                ).props(_TOGGLE_PROPS)
+                ui.label("Font size")
+                ui.select(
+                    {size: f"{size:g} px" for size in sizes},
+                    value=settings.font_size,
+                    on_change=on_change("font_size"),
+                ).props("dense outlined options-dense").classes("nc-settings-select")
+                ui.label("Compact layout")
+                ui.switch(value=settings.compact, on_change=on_change("compact"))
+            ui.label(
+                "The theme, the font size and the layout change now, 'Open in' the"
+                " next time niceconsole starts (unless a mode is given, as in"
+                " 'niceconsole browser'). Saved in:"
+            ).classes("nc-settings-note")
+            ui.label(str(settings_path())).classes("nc-settings-path")
+            with ui.row().classes("nc-dialog-buttons"):
+                ui.button("Close", on_click=dialog.close).props("flat autofocus")
+        dialog.open()
+
+    def _change_setting(self, settings: Settings, name: str, value: Any) -> None:
+        if value is None:
+            return
+        setattr(settings, name, value)
+        try:
+            save_settings(settings)
+        except OSError as e:
+            ui.notify(f"The settings could not be saved: {e}", type="negative")
+        # this page follows the new defaults right away
+        if name == "theme":
+            self.dark.value = settings.dark
+        elif name == "compact" and value:
+            self._body.classes(add="nc-dense")
+        elif name == "compact":
+            self._body.classes(remove="nc-dense")
+        elif name == "font_size":
+            self._set_font_size(value)
+
+    def _set_font_size(self, size: float) -> None:
+        self._body.style(f"--nc-font-size: {size:g}px")
 
     def _dispose(self) -> None:
         self.session.unsubscribe(self._on_event)
@@ -408,6 +487,9 @@ class ConsoleView:
     def _clear(self) -> None:
         self.session.clear()
         self.editor.focus()
+
+    def _toggle_compact(self) -> None:
+        self._body.classes(toggle="nc-dense")
 
     async def _toggle_dark(self) -> None:
         if self.dark.value is None:  # auto mode: ask the browser what is shown now

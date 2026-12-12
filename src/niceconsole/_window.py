@@ -19,6 +19,12 @@ import threading
 from pathlib import Path
 
 _PAGE_BG = {False: "#f3f4f6", True: "#1b1e24"}  # --nc-page-bg of the light/dark theme
+# the favicon of the page (icons/niceconsole.svg) in a format that pywebview can use
+_ICON = (
+    Path(__file__).parent
+    / "icons"
+    / ("niceconsole.ico" if sys.platform == "win32" else "niceconsole.png")
+)
 
 
 def open_window(
@@ -77,6 +83,9 @@ def _main() -> None:
         import ctypes
 
         ctypes.windll.kernel32.SetConsoleCtrlHandler(None, True)
+        # a taskbar button of its own, which shows the icon of the window instead
+        # of the one of python.exe
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("niceconsole")
 
     import webview
 
@@ -96,7 +105,7 @@ def _main() -> None:
         window.destroy()
 
     threading.Thread(target=close_with_parent, daemon=True).start()
-    webview.start()
+    webview.start(icon=str(_ICON))
 
 
 if __name__ == "__main__":

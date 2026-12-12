@@ -15,16 +15,13 @@ from nicegui import app, ui
 
 from ._launcher import KernelProcess
 from ._session import ConsoleSession
+from ._settings import load_settings
 from ._views import ConsoleView
 
 _CSS = Path(__file__).parent / "css" / "console.css"
 _COPY_JS = Path(__file__).parent / "js" / "copy.js"
-_FAVICON = (
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">'
-    '<rect width="32" height="32" rx="7" fill="#1a73e8"/>'
-    '<path d="M8 10l6 6-6 6" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'
-    '<path d="M16 23h8" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>'
-)
+# the native window uses the same icon, rendered to icons/niceconsole.ico and .png
+_FAVICON = Path(__file__).parent / "icons" / "niceconsole.svg"
 
 
 def run_app(
@@ -33,7 +30,6 @@ def run_app(
     port: int,
     token: str,
     window: subprocess.Popen[bytes] | None = None,
-    dark: bool | None = None,
     title: str = "niceconsole",
     on_started: Callable[[], None] | None = None,
 ) -> None:
@@ -91,14 +87,15 @@ def run_app(
             f'<script>document.cookie = "{cookie_name}={token}; path=/; SameSite=Strict";'
             'history.replaceState(null, "", location.pathname);</script>'
         )
-        ConsoleView(session, dark=dark, on_exit=request_exit)
+        # read on every page load, so that a new page follows the current settings
+        ConsoleView(session, settings=load_settings(), on_exit=request_exit)
 
     ui.run(
         host="127.0.0.1",
         port=port,
         title=title,
-        favicon=_FAVICON,
-        dark=dark,
+        favicon=_FAVICON.read_text(encoding="utf-8"),
+        dark=load_settings().dark,
         reload=False,
         show=False,
         tailwind=False,
