@@ -22,7 +22,9 @@ _LOADING_PAGE = """<!doctype html>
 <link rel="icon" href="__ICON__">
 <style>
   :root { color-scheme: __SCHEME__; }
+  /* app-region: the native window has no title bar (see _window.py) */
   body { margin: 0; height: 100vh; display: flex; align-items: center; justify-content: center;
+         app-region: drag; -webkit-app-region: drag;
          font: 14px ui-monospace, Consolas, monospace; color: #6e7781; background: Canvas;
          color: light-dark(#6e7781, #8b929e); background: light-dark(#f3f4f6, #1b1e24); }
   .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #1a73e8;
@@ -160,7 +162,11 @@ def main(argv: list[str] | None = None) -> None:
         if mode == "native":
             from niceconsole._window import open_window
 
-            window = open_window(loading.url, dark=settings.dark)
+            # another host than the console's: going to the console then starts a
+            # new renderer process of WebView2, which only then applies the setting
+            # that lets the page replace the title bar (see _window.py)
+            loading_url = loading.url.replace("127.0.0.1", "localhost", 1)
+            window = open_window(loading_url, dark=settings.dark)
         else:
             import webbrowser
 

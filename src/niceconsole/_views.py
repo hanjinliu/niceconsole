@@ -52,6 +52,22 @@ _ON_TOOL_CLICK = """(e) => {
 _KEEP_FOCUS = "(e) => e.preventDefault()"
 # the segmented buttons of the settings dialog
 _TOGGLE_PROPS = "no-caps unelevated dense toggle-color=primary"
+# the buttons of the native window without a title bar, shown by js/window.js
+_WINDOW_BUTTONS = "".join(
+    f'<button type="button" class="nc-window-btn {classes}" title="{title}" '
+    f'data-window="{action}">{icons}</button>'
+    for action, title, icons, classes in (
+        ("minimize", "Minimize", '<i class="material-icons">remove</i>', ""),
+        (
+            "toggle_maximize",
+            "Maximize or restore",
+            '<i class="material-icons nc-icon-maximize">crop_square</i>'
+            '<i class="material-icons nc-icon-restore">filter_none</i>',
+            "",
+        ),
+        ("close", "Close", '<i class="material-icons">close</i>', "nc-window-close"),
+    )
+)
 
 _STATUS_TEXT = {
     KernelStatus.STARTING: "starting",
@@ -298,6 +314,10 @@ class ConsoleView:
             self._button("density_small", "Toggle compact layout", self._toggle_compact)
             self._button("contrast", "Toggle dark mode", self._toggle_dark)
             self._button("settings", "Settings", self._open_settings)
+            buttons = ui.html(_WINDOW_BUTTONS, sanitize=False)
+            buttons.classes("nc-window-buttons")
+            buttons.on("click", js_handler="(e) => ncWindowButton(e)")
+            buttons.on("mousedown", js_handler=_KEEP_FOCUS)
 
         with ScrollFollow().classes("nc-console") as self.scroller:
             self.banner = ui.html("", sanitize=False, tag="pre").classes("nc-banner")

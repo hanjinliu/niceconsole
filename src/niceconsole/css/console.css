@@ -142,6 +142,41 @@ body.nc-dense .nc-title { font-size: 12px; letter-spacing: 0; }
 body.nc-dense .nc-status { font-size: 11px; gap: 4px; }
 body.nc-dense .nc-status-dot { width: 7px; height: 7px; }
 body.nc-dense .nc-tool { font-size: 8px !important; }
+
+/* the native window without a title bar (js/window.js): the header replaces it */
+body.nc-frameless .nc-header {
+  padding-right: 0;
+  app-region: drag; /* moves the window, double click maximizes it */
+  -webkit-app-region: drag;
+}
+body.nc-frameless .nc-header .q-btn,
+.nc-window-buttons {
+  app-region: no-drag;
+  -webkit-app-region: no-drag;
+}
+.nc-window-buttons {
+  display: none;
+  align-self: stretch;
+  margin: -4px 0 -4px 4px; /* the full height of the header */
+}
+body.nc-frameless .nc-window-buttons { display: flex; }
+body.nc-dense .nc-window-buttons { margin: 0 0 0 2px; }
+.nc-window-btn {
+  all: unset;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  color: var(--nc-fg);
+}
+body.nc-dense .nc-window-btn { width: 36px; }
+.nc-window-btn .material-icons { font-size: 16px; }
+body.nc-dense .nc-window-btn .material-icons { font-size: 14px; }
+.nc-window-btn:hover { background: rgba(128, 128, 128, 0.2); }
+.nc-window-btn.nc-window-close:hover { background: #c42b1c; color: #ffffff; }
+.nc-icon-restore,
+body.nc-maximized .nc-icon-maximize { display: none; }
+body.nc-maximized .nc-icon-restore { display: inline-block; font-size: 14px; }
 .nc-status {
   display: flex;
   align-items: center;

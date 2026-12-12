@@ -36,6 +36,10 @@ niceconsole [native | browser | nogui] [options]
 
 The server only listens on `127.0.0.1` and the URL contains a random token.
 
+On Windows, the native window has no title bar: drag the header to move the window, double-click
+it to maximize, and use the buttons at its right end to minimize, maximize and close. The
+window is resized from its left, right and bottom edges.
+
 ## Settings
 
 The settings button (the gear in the header) sets the defaults:

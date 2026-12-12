@@ -19,7 +19,8 @@ from ._settings import load_settings
 from ._views import ConsoleView
 
 _CSS = Path(__file__).parent / "css" / "console.css"
-_COPY_JS = Path(__file__).parent / "js" / "copy.js"
+# classic scripts in the head of every page
+_HEAD_JS = [Path(__file__).parent / "js" / name for name in ("copy.js", "window.js")]
 # the native window uses the same icon, rendered to icons/niceconsole.ico and .png
 _FAVICON = Path(__file__).parent / "icons" / "niceconsole.svg"
 
@@ -68,9 +69,10 @@ def run_app(
     app.on_startup(startup)
     app.on_shutdown(session.shutdown)
     ui.add_css(_CSS, shared=True)
-    ui.add_head_html(
-        f"<script>{_COPY_JS.read_text(encoding='utf-8')}</script>", shared=True
-    )
+    for script in _HEAD_JS:
+        ui.add_head_html(
+            f"<script>{script.read_text(encoding='utf-8')}</script>", shared=True
+        )
 
     @ui.page("/")
     def index(request: Request) -> None:
@@ -102,6 +104,10 @@ def run_app(
         binding_refresh_interval=None,
         show_welcome_message=False,
         reconnect_timeout=10.0,
+        # at shutdown, uvicorn waits for the connections to close before it runs the
+        # shutdown handlers; on Windows, the connection of a closed window sometimes
+        # never does (nicegui#5443)
+        timeout_graceful_shutdown=2,
     )
 
 
