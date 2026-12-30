@@ -3,6 +3,8 @@
 [![PyPI - Version](https://img.shields.io/pypi/v/niceconsole.svg)](https://pypi.org/project/niceconsole)
 [![PyPI - Python Version](https://img.shields.io/pypi/pyversions/niceconsole.svg)](https://pypi.org/project/niceconsole)
 
+![](images/screenshot.png)
+
 A Jupyter QtConsole-like console built with [NiceGUI](https://nicegui.io).
 
 - More handy than Jupyter Notebooks for quick interactive sessions.
