@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import gc
 import time
 import warnings
 from collections.abc import Awaitable, Callable
@@ -11,7 +12,7 @@ import pytest
 
 from niceconsole._launcher import KernelProcess
 from niceconsole._model import Cell, CellState
-from niceconsole._session import ConsoleSession, KernelStatus
+from niceconsole._session import _POLL_INTERVAL, ConsoleSession, KernelStatus
 
 TIMEOUT = 60
 
@@ -161,3 +162,32 @@ def test_exit(command: str):
         await wait_until(lambda: exited, timeout=10)
 
     with_session(test)
+
+
+def test_shutdown_while_polls_time_out():
+    """The channels must not be closed under a poll that is just waking up."""
+    errors: list[dict] = []
+
+    async def test(session: ConsoleSession) -> None:
+        loop = asyncio.get_running_loop()
+        loop.set_exception_handler(lambda _, context: errors.append(context))
+        wait_for_exit = session._wait_for_exit
+
+        async def wait_and_let_polls_expire(timeout: float) -> bool:
+            exited = await wait_for_exit(timeout)
+            # Block the loop until the polls are overdue. The future is due even
+            # earlier, so shutdown() continues right before the polls wake up.
+            future = loop.create_future()
+            loop.call_at(0, future.set_result, None)
+            time.sleep(_POLL_INTERVAL + 0.1)
+            await future
+            return exited
+
+        await run(session, "1")  # the kernel has also answered the history request
+        session._wait_for_exit = wait_and_let_polls_expire  # type: ignore[method-assign]
+        await session.shutdown()
+        await asyncio.sleep(0.1)
+        gc.collect()  # unretrieved exceptions are reported on garbage collection
+
+    with_session(test)
+    assert errors == []

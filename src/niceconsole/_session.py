@@ -190,8 +190,13 @@ class ConsoleSession:
             with contextlib.suppress(Exception):
                 client.shutdown()
                 await self._wait_for_exit(1.0)
-        for task in list(self._tasks):
+        tasks = list(self._tasks)
+        for task in tasks:
             task.cancel()
+        if tasks:
+            # A poll that is just waking up would access the closed socket, so let
+            # the message loops end before closing the channels.
+            await asyncio.wait(tasks, timeout=1.0)
         if client is not None:
             with contextlib.suppress(Exception):
                 client.stop_channels()
