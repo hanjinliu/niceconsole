@@ -3,7 +3,7 @@
 [![PyPI - Version](https://img.shields.io/pypi/v/niceconsole.svg)](https://pypi.org/project/niceconsole)
 [![PyPI - Python Version](https://img.shields.io/pypi/pyversions/niceconsole.svg)](https://pypi.org/project/niceconsole)
 
-![](images/screenshot.png)
+<img src="images/screenshot.png" width="400">
 
 A Jupyter QtConsole-like console built with [NiceGUI](https://nicegui.io).
 
