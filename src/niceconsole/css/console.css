@@ -80,6 +80,7 @@ body.body--dark {
   --nc-header-bg: #23272e;
   --nc-accent: #61afef;
   --nc-accent-soft: rgba(97, 175, 239, 0.18);
+  --nc-selection-bg: #264f78;
   --nc-in: #8fa8f7;
   --nc-out: #f0a070;
   --nc-stderr-bg: #3a2526;
@@ -112,6 +113,7 @@ body {
   color: var(--nc-fg);
   font-family: var(--nc-sans);
 }
+body.body--dark ::selection { background: var(--nc-selection-bg); }
 .nicegui-content {
   padding: 0;
   gap: 0;
@@ -570,6 +572,11 @@ body.nc-dense .nc-latex { padding: 0; }
 .nc-input .cm-line { padding: 0 var(--nc-pad-x); }
 .nc-input .cm-placeholder { color: var(--nc-muted); opacity: 0.7; }
 body.body--dark .nc-input .cm-cursor { border-left-color: #e6e6e6; }
+/* CodeMirror's own dark selection (#233) is almost the color of the background;
+   the long selector outranks its rule for the focused editor */
+body.body--dark .nc-input .cm-editor .cm-scroller .cm-selectionLayer .cm-selectionBackground {
+  background: var(--nc-selection-bg);
+}
 
 /* completion popup and call tips (mounted in <body>; the element itself is
    the .cm-tooltip, so override CodeMirror's theme colors) */
